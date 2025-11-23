@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian-like Editor</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked@9.1.5/marked.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 0;
+            margin: 0;
+            background: #1e1e1e;
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar-left {
+            width: 250px;
+            background: #2d2d30;
+            border-right: 1px solid #3e3e42;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 15px;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .sidebar-header h2 {
+            font-size: 16px;
+            color: #e0e0e0;
+            margin-bottom: 10px;
+        }
+
+        .note-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .note-item {
+            padding: 10px;
+            margin-bottom: 5px;
+            background: #252526;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .note-item:hover {
+            background: #37373d;
+        }
+
+        .note-item.active {
+            background: #094771;
+        }
+
+        .note-title {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+
+        .note-preview {
+            font-size: 12px;
+            color: #999;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .new-note-btn {
+            margin: 10px;
+            padding: 10px;
+            background: #0e639c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .new-note-btn:hover {
+            background: #1177bb;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .editor-header {
+            padding: 15px 20px;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .editor-title {
+            font-size: 18px;
+            color: #e0e0e0;
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 10px;
+        }
+
+        .view-toggle button {
+            padding: 6px 12px;
+            background: #3e3e42;
+            color: #e0e0e0;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .view-toggle button.active {
+            background: #0e639c;
+        }
+
+        .editor-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .editor-pane {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .editor-pane.active {
+            display: block;
+        }
+
+        .split-view .editor-pane {
+            display: block;
+            border-right: 1px solid #3e3e42;
+        }
+
+        .editor {
+            width: 100%;
+            min-height: 100%;
+            background: transparent;
+            color: #e0e0e0;
+            border: none;
+            outline: none;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: none;
+        }
+
+        .preview {
+            width: 100%;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .preview h1 {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #e0e0e0;
+        }
+
+        .preview h2 {
+            font-size: 24px;
+            margin-top: 20px;
+            margin-bottom: 12px;
+            color: #e0e0e0;
+        }
+
+        .preview h3 {
+            font-size: 20px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            color: #e0e0e0;
+        }
+
+        .preview p {
+            margin-bottom: 12px;
+            line-height: 1.6;
+        }
+
+        .preview code {
+            background: #3e3e42;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .preview pre {
+            background: #3e3e42;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin-bottom: 12px;
+        }
+
+        .preview pre code {
+            background: none;
+            padding: 0;
+        }
+
+        .preview blockquote {
+            border-left: 4px solid #0e639c;
+            padding-left: 15px;
+            margin: 12px 0;
+            color: #b0b0b0;
+        }
+
+        .wiki-link {
+            color: #569cd6;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .wiki-link:hover {
+            text-decoration: underline;
+        }
+
+        .tag {
+            background: #1a472a;
+            color: #4ec9b0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+
+        .mention {
+            background: #3b1f2b;
+            color: #c586c0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+
+        .sidebar-right {
+            width: 250px;
+            background: #2d2d30;
+            border-left: 1px solid #3e3e42;
+            padding: 15px;
+            overflow-y: auto;
+        }
+
+        .sidebar-right h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #e0e0e0;
+        }
+
+        .tag-list,
+        .link-list {
+            margin-bottom: 20px;
+        }
+
+        .tag-item,
+        .link-item {
+            padding: 6px 10px;
+            background: #252526;
+            border-radius: 3px;
+            margin-bottom: 4px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .tag-item:hover,
+        .link-item:hover {
+            background: #37373d;
+        }
+
+        .autocomplete-dropdown {
+            position: fixed;
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1000;
+            min-width: 200px;
+        }
+
+        .autocomplete-dropdown.active {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #3e3e42;
+            font-size: 13px;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item:hover,
+        .autocomplete-item.selected {
+            background: #37373d;
+        }
+
+        .autocomplete-item.create-new {
+            color: #4ec9b0;
+            font-weight: 500;
+        }
+
+        @media (max-width: 1024px) {
+            .sidebar-left,
+            .sidebar-right {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .editor-header {
+                flex-direction: column;
+                gap: 10px;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar-left">
+            <div class="sidebar-header">
+                <h2>📝 Notes</h2>
+                <button class="new-note-btn" onclick="createNewNote()">+ New Note</button>
+            </div>
+            <div class="note-list" id="noteList"></div>
+        </div>
+
+        <div class="main-content">
+            <div class="editor-header">
+                <div class="editor-title" id="noteTitle">Welcome</div>
+                <div class="view-toggle">
+                    <button class="active" onclick="setView('edit')">Edit</button>
+                    <button onclick="setView('preview')">Preview</button>
+                    <button onclick="setView('split')">Split</button>
+                </div>
+            </div>
+            <div class="editor-container" id="editorContainer">
+                <div class="editor-pane active">
+                    <textarea class="editor" id="editor" placeholder="Start writing... Use [[link]] for wiki links, #tag for tags, @mention for mentions..."></textarea>
+                    <div class="autocomplete-dropdown" id="dropdown"></div>
+                </div>
+                <div class="preview" id="preview"></div>
+            </div>
+        </div>
+
+        <div class="sidebar-right">
+            <h3>🏷️ Tags</h3>
+            <div class="tag-list" id="tagList"></div>
+
+            <h3>🔗 Links</h3>
+            <div class="link-list" id="linkList"></div>
+
+            <h3>👤 Mentions</h3>
+            <div class="link-list" id="mentionList"></div>
+        </div>
+    </div>
+
+    <script>
+        // Data storage
+        let notes = [
+            {
+                id: 1,
+                title: 'Welcome',
+                content: `# Welcome to Obsidian-like Editor
+
+This is a powerful markdown editor inspired by Obsidian!
+
+## Features
+
+- **Wiki Links**: Use \`[[Note Name]]\` to link to other notes
+- **Tags**: Use \`#tag\` to add tags
+- **Mentions**: Use \`@person\` to mention people
+- **Markdown**: Full markdown support including:
+  - *Italic* and **Bold** text
+  - Lists (ordered and unordered)
+  - Code blocks
+  - Blockquotes
+  - And more!
+
+## Try it out
+
+Create a new note using the sidebar, or start editing this one!
+
+Try adding some links: [[My Second Note]] or [[Ideas]]
+Add tags: #tutorial #markdown
+Mention people: @John Doe
+
+> This is a blockquote. Use it for emphasis!
+
+\`\`\`javascript
+// Code blocks are supported too!
+function hello() {
+    console.log("Hello, World!");
+}
+\`\`\`
+`
+            }
+        ];
+
+        let currentNoteId = 1;
+        let entities = {
+            tags: ['tutorial', 'markdown', 'ideas', 'personal'],
+            mentions: ['John Doe', 'Jane Smith', 'Team'],
+            links: []
+        };
+
+        let autocompleteState = {
+            active: false,
+            type: null,
+            query: '',
+            startPos: 0,
+            selectedIndex: 0,
+            matches: []
+        };
+
+        // Elements
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const dropdown = document.getElementById('dropdown');
+        const editorContainer = document.getElementById('editorContainer');
+
+        // Initialize
+        renderNoteList();
+        loadNote(1);
+        updatePreview();
+
+        // View management
+        function setView(view) {
+            document.querySelectorAll('.view-toggle button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            editorContainer.classList.remove('split-view');
+            document.querySelectorAll('.editor-pane, .preview').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            if (view === 'edit') {
+                document.querySelector('.editor-pane').classList.add('active');
+            } else if (view === 'preview') {
+                preview.classList.add('active');
+                updatePreview();
+            } else if (view === 'split') {
+                editorContainer.classList.add('split-view');
+                updatePreview();
+            }
+        }
+
+        // Note management
+        function createNewNote() {
+            const id = Math.max(...notes.map(n => n.id)) + 1;
+            const title = `Note ${id}`;
+            notes.push({
+                id,
+                title,
+                content: `# ${title}\n\n`
+            });
+            renderNoteList();
+            loadNote(id);
+        }
+
+        function loadNote(id) {
+            const note = notes.find(n => n.id === id);
+            if (!note) return;
+
+            currentNoteId = id;
+            editor.value = note.content;
+            document.getElementById('noteTitle').textContent = note.title;
+            updatePreview();
+            renderNoteList();
+            extractEntities();
+        }
+
+        function saveCurrentNote() {
+            const note = notes.find(n => n.id === currentNoteId);
+            if (note) {
+                note.content = editor.value;
+                // Extract title from first line
+                const firstLine = editor.value.split('\n')[0];
+                if (firstLine.startsWith('#')) {
+                    note.title = firstLine.replace(/^#+\s*/, '').trim() || `Note ${note.id}`;
+                    document.getElementById('noteTitle').textContent = note.title;
+                }
+                renderNoteList();
+                extractEntities();
+            }
+        }
+
+        function renderNoteList() {
+            const list = notes.map(note => `
+                <div class="note-item ${note.id === currentNoteId ? 'active' : ''}" onclick="loadNote(${note.id})">
+                    <div class="note-title">${note.title}</div>
+                    <div class="note-preview">${note.content.substring(0, 50).replace(/[#*\[\]]/g, '')}...</div>
+                </div>
+            `).join('');
+            document.getElementById('noteList').innerHTML = list;
+        }
+
+        // Markdown preview
+        function updatePreview() {
+            let content = editor.value;
+
+            // Process wiki links
+            content = content.replace(/\[\[([^\]]+)\]\]/g, (match, link) => {
+                return `<a href="#" class="wiki-link" onclick="handleWikiLink('${link}')">${link}</a>`;
+            });
+
+            // Process tags
+            content = content.replace(/(^|\s)#(\w+)/g, '$1<span class="tag">#$2</span>');
+
+            // Process mentions
+            content = content.replace(/(^|\s)@([\w\s]+?)(?=\s|$)/g, '$1<span class="mention">@$2</span>');
+
+            // Convert markdown
+            preview.innerHTML = marked.parse(content);
+        }
+
+        function handleWikiLink(link) {
+            event.preventDefault();
+            const note = notes.find(n => n.title.toLowerCase() === link.toLowerCase());
+            if (note) {
+                loadNote(note.id);
+            } else {
+                if (confirm(`Note "${link}" doesn't exist. Create it?`)) {
+                    const id = Math.max(...notes.map(n => n.id)) + 1;
+                    notes.push({
+                        id,
+                        title: link,
+                        content: `# ${link}\n\n`
+                    });
+                    renderNoteList();
+                    loadNote(id);
+                }
+            }
+        }
+
+        // Extract entities from content
+        function extractEntities() {
+            const content = editor.value;
+
+            // Extract tags
+            const tagMatches = content.match(/(^|\s)#(\w+)/g) || [];
+            const tags = [...new Set(tagMatches.map(t => t.trim().substring(1)))];
+
+            // Extract mentions
+            const mentionMatches = content.match(/(^|\s)@([\w\s]+?)(?=\s|$|\.)/g) || [];
+            const mentions = [...new Set(mentionMatches.map(m => m.trim().substring(1)))];
+
+            // Extract wiki links
+            const linkMatches = content.match(/\[\[([^\]]+)\]\]/g) || [];
+            const links = [...new Set(linkMatches.map(l => l.slice(2, -2)))];
+
+            // Update global entities
+            tags.forEach(tag => {
+                if (!entities.tags.includes(tag)) {
+                    entities.tags.push(tag);
+                }
+            });
+
+            mentions.forEach(mention => {
+                if (!entities.mentions.includes(mention)) {
+                    entities.mentions.push(mention);
+                }
+            });
+
+            entities.links = links;
+
+            renderSidebar();
+        }
+
+        function renderSidebar() {
+            // Render tags
+            const tagHtml = entities.tags.map(tag =>
+                `<div class="tag-item">#${tag}</div>`
+            ).join('');
+            document.getElementById('tagList').innerHTML = tagHtml || '<div style="color: #666; font-size: 12px;">No tags yet</div>';
+
+            // Render links
+            const linkHtml = entities.links.map(link =>
+                `<div class="link-item" onclick="handleWikiLink('${link}')">[[${link}]]</div>`
+            ).join('');
+            document.getElementById('linkList').innerHTML = linkHtml || '<div style="color: #666; font-size: 12px;">No links yet</div>';
+
+            // Render mentions
+            const mentionHtml = entities.mentions.map(mention =>
+                `<div class="link-item">@${mention}</div>`
+            ).join('');
+            document.getElementById('mentionList').innerHTML = mentionHtml || '<div style="color: #666; font-size: 12px;">No mentions yet</div>';
+        }
+
+        // Autocomplete
+        editor.addEventListener('input', (e) => {
+            saveCurrentNote();
+            updatePreview();
+            handleAutocomplete();
+        });
+
+        function handleAutocomplete() {
+            const cursorPos = editor.selectionStart;
+            const text = editor.value;
+
+            let triggerPos = -1;
+            let triggerChar = null;
+            let closingChar = null;
+
+            // Check for [[ wiki links
+            for (let i = cursorPos - 1; i >= 1; i--) {
+                if (text[i - 1] === '[' && text[i] === '[') {
+                    triggerPos = i + 1;
+                    triggerChar = '[[';
+                    closingChar = ']]';
+                    break;
+                }
+                if (text[i] === '\n' || i === 0) break;
+            }
+
+            // Check for # tags
+            if (triggerPos === -1) {
+                for (let i = cursorPos - 1; i >= 0; i--) {
+                    if (text[i] === '#') {
+                        if (i === 0 || /\s/.test(text[i - 1])) {
+                            triggerPos = i + 1;
+                            triggerChar = '#';
+                            break;
+                        }
+                    }
+                    if (/\s/.test(text[i])) break;
+                }
+            }
+
+            // Check for @ mentions
+            if (triggerPos === -1) {
+                for (let i = cursorPos - 1; i >= 0; i--) {
+                    if (text[i] === '@') {
+                        if (i === 0 || /\s/.test(text[i - 1])) {
+                            triggerPos = i + 1;
+                            triggerChar = '@';
+                            break;
+                        }
+                    }
+                    if (text[i] === '\n') break;
+                }
+            }
+
+            if (triggerPos !== -1 && triggerChar) {
+                const query = text.substring(triggerPos, cursorPos);
+
+                // For tags, don't allow spaces
+                if (triggerChar === '#' && query.includes(' ')) {
+                    hideDropdown();
+                    return;
+                }
+
+                let matches = [];
+                let type = '';
+
+                if (triggerChar === '[[') {
+                    type = 'link';
+                    matches = notes.filter(n =>
+                        n.title.toLowerCase().includes(query.toLowerCase())
+                    ).map(n => n.title);
+                } else if (triggerChar === '#') {
+                    type = 'tag';
+                    matches = entities.tags.filter(t =>
+                        t.toLowerCase().includes(query.toLowerCase())
+                    );
+                } else if (triggerChar === '@') {
+                    type = 'mention';
+                    matches = entities.mentions.filter(m =>
+                        m.toLowerCase().includes(query.toLowerCase())
+                    );
+                }
+
+                // Add create new option
+                const exactMatch = matches.some(m => m.toLowerCase() === query.toLowerCase());
+                if (query.trim() && !exactMatch && triggerChar !== '[[') {
+                    matches.push({ type: 'create', value: query });
+                }
+
+                autocompleteState = {
+                    active: true,
+                    type,
+                    query,
+                    startPos: triggerPos,
+                    triggerChar,
+                    closingChar,
+                    selectedIndex: 0,
+                    matches
+                };
+
+                showDropdown(matches);
+            } else {
+                hideDropdown();
+            }
+        }
+
+        function showDropdown(matches) {
+            if (matches.length === 0) {
+                hideDropdown();
+                return;
+            }
+
+            dropdown.innerHTML = matches.map((match, index) => {
+                const isCreateNew = typeof match === 'object' && match.type === 'create';
+                const displayText = isCreateNew ? `Create "${match.value}"` : match;
+                const className = `autocomplete-item ${index === 0 ? 'selected' : ''} ${isCreateNew ? 'create-new' : ''}`;
+                return `<div class="${className}" data-index="${index}">${displayText}</div>`;
+            }).join('');
+
+            const coords = getCaretCoordinates();
+            dropdown.style.left = coords.left + 'px';
+            dropdown.style.top = coords.top + 'px';
+            dropdown.classList.add('active');
+
+            dropdown.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const index = parseInt(item.dataset.index);
+                    autocompleteState.selectedIndex = index;
+                    insertCompletion(matches[index]);
+                });
+            });
+        }
+
+        function hideDropdown() {
+            dropdown.classList.remove('active');
+            autocompleteState.active = false;
+        }
+
+        function insertCompletion(match) {
+            const isCreateNew = typeof match === 'object' && match.type === 'create';
+            let completionText = isCreateNew ? match.value : match;
+
+            if (isCreateNew) {
+                if (autocompleteState.type === 'tag') {
+                    entities.tags.push(completionText);
+                } else if (autocompleteState.type === 'mention') {
+                    entities.mentions.push(completionText);
+                }
+            }
+
+            const text = editor.value;
+            const before = text.substring(0, autocompleteState.startPos);
+            const after = text.substring(editor.selectionStart);
+
+            let newText;
+            let newCursorPos;
+
+            if (autocompleteState.closingChar) {
+                newText = before + completionText + autocompleteState.closingChar + ' ' + after;
+                newCursorPos = before.length + completionText.length + autocompleteState.closingChar.length + 1;
+            } else {
+                newText = before + completionText + ' ' + after;
+                newCursorPos = before.length + completionText.length + 1;
+            }
+
+            editor.value = newText;
+            editor.setSelectionRange(newCursorPos, newCursorPos);
+
+            hideDropdown();
+            editor.focus();
+            saveCurrentNote();
+            updatePreview();
+        }
+
+        editor.addEventListener('keydown', (e) => {
+            if (!autocompleteState.active) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                autocompleteState.selectedIndex =
+                    (autocompleteState.selectedIndex + 1) % autocompleteState.matches.length;
+                updateDropdownSelection();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                autocompleteState.selectedIndex =
+                    (autocompleteState.selectedIndex - 1 + autocompleteState.matches.length) %
+                    autocompleteState.matches.length;
+                updateDropdownSelection();
+            } else if (e.key === 'Enter' && autocompleteState.matches.length > 0) {
+                e.preventDefault();
+                const selected = autocompleteState.matches[autocompleteState.selectedIndex];
+                insertCompletion(selected);
+            } else if (e.key === 'Escape') {
+                hideDropdown();
+            }
+        });
+
+        function updateDropdownSelection() {
+            dropdown.querySelectorAll('.autocomplete-item').forEach((item, index) => {
+                if (index === autocompleteState.selectedIndex) {
+                    item.classList.add('selected');
+                } else {
+                    item.classList.remove('selected');
+                }
+            });
+        }
+
+        function getCaretCoordinates() {
+            const editorRect = editor.getBoundingClientRect();
+            const textBeforeCursor = editor.value.substring(0, editor.selectionStart);
+            const lines = textBeforeCursor.split('\n');
+            const currentLine = lines.length;
+            const currentColumn = lines[lines.length - 1].length;
+
+            const lineHeight = 22;
+            const charWidth = 8;
+
+            return {
+                left: editorRect.left + (currentColumn * charWidth) + 20,
+                top: editorRect.top + (currentLine * lineHeight) + 20
+            };
+        }
+
+        // Initialize sidebar
+        renderSidebar();
+    </script>
+</body>
+</html>

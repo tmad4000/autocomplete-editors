@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rich Text Editor with Autocomplete</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .editor-section {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .sidebar {
+            flex: 0 0 300px;
+            min-width: 250px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #555;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            background: #f9f9f9;
+            border: 2px solid #ddd;
+            border-bottom: none;
+            border-radius: 4px 4px 0 0;
+            flex-wrap: wrap;
+        }
+
+        .toolbar button {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .toolbar button:hover {
+            background: #e0e0e0;
+        }
+
+        .toolbar button.active {
+            background: #FF5722;
+            color: white;
+            border-color: #FF5722;
+        }
+
+        .toolbar .separator {
+            width: 1px;
+            background: #ddd;
+            margin: 0 5px;
+        }
+
+        .editor-wrapper {
+            position: relative;
+        }
+
+        .editor {
+            width: 100%;
+            min-height: 300px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-top: none;
+            border-radius: 0 0 4px 4px;
+            font-size: 16px;
+            line-height: 1.6;
+            outline: none;
+            overflow-y: auto;
+            background: white;
+        }
+
+        .editor:focus {
+            border-color: #FF5722;
+        }
+
+        .editor p {
+            margin: 0 0 10px 0;
+        }
+
+        .editor strong {
+            font-weight: bold;
+        }
+
+        .editor em {
+            font-style: italic;
+        }
+
+        .editor .indent-1 {
+            margin-left: 30px;
+        }
+
+        .editor .indent-2 {
+            margin-left: 60px;
+        }
+
+        .editor .indent-3 {
+            margin-left: 90px;
+        }
+
+        .mention {
+            background: #ffebee;
+            color: #c62828;
+            padding: 2px 6px;
+            border-radius: 3px;
+            display: inline-block;
+            cursor: pointer;
+        }
+
+        .tag {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 2px 6px;
+            border-radius: 3px;
+            display: inline-block;
+            cursor: pointer;
+        }
+
+        .autocomplete-dropdown {
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1000;
+            min-width: 200px;
+        }
+
+        .autocomplete-dropdown.active {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.15s;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item:hover,
+        .autocomplete-item.selected {
+            background: #f0f0f0;
+        }
+
+        .autocomplete-item.create-new {
+            color: #FF5722;
+            font-weight: 500;
+        }
+
+        .entity-list {
+            margin-bottom: 20px;
+        }
+
+        .entity-group {
+            margin-bottom: 15px;
+        }
+
+        .entity-group h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .entity-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            margin-bottom: 4px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .entity-item span {
+            font-size: 14px;
+        }
+
+        .entity-item button {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .entity-item button:hover {
+            background: #d32f2f;
+        }
+
+        .add-entity-form {
+            margin-top: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #FF5722;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #E64A19;
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3e0;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                flex: 1;
+                order: -1;
+            }
+
+            .toolbar {
+                gap: 5px;
+            }
+
+            .toolbar button {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="editor-section">
+            <h1>Rich Text Editor with Autocomplete</h1>
+            <div class="toolbar">
+                <button onclick="formatText('bold')" id="boldBtn" title="Bold (Ctrl+B)">
+                    <strong>B</strong>
+                </button>
+                <button onclick="formatText('italic')" id="italicBtn" title="Italic (Ctrl+I)">
+                    <em>I</em>
+                </button>
+                <button onclick="formatText('underline')" id="underlineBtn" title="Underline (Ctrl+U)">
+                    <u>U</u>
+                </button>
+                <div class="separator"></div>
+                <button onclick="indent()" title="Indent">→ Indent</button>
+                <button onclick="outdent()" title="Outdent">← Outdent</button>
+                <div class="separator"></div>
+                <button onclick="formatText('insertUnorderedList')" title="Bullet List">• List</button>
+                <button onclick="formatText('insertOrderedList')" title="Numbered List">1. List</button>
+            </div>
+            <div class="editor-wrapper">
+                <div
+                    class="editor"
+                    id="editor"
+                    contenteditable="true"
+                    data-placeholder="Start typing... Use @ for mentions or # for tags..."
+                ></div>
+                <div class="autocomplete-dropdown" id="dropdown"></div>
+            </div>
+            <div class="info">
+                <strong>How to use:</strong><br>
+                • Use toolbar buttons for formatting<br>
+                • Type <strong>@</strong> to mention someone (multi-word supported)<br>
+                • Type <strong>#</strong> for tags (single word)<br>
+                • Use keyboard shortcuts: Ctrl+B (bold), Ctrl+I (italic), Ctrl+U (underline)
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h2>Entities</h2>
+            <div class="entity-list" id="entityList"></div>
+
+            <div class="add-entity-form">
+                <h2>Add New Entity</h2>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select id="entityType">
+                        <option value="mention">@ Mention</option>
+                        <option value="tag"># Tag</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="entityName" placeholder="Enter name...">
+                </div>
+                <button class="btn" onclick="addEntity()">Add Entity</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data storage
+        let entities = {
+            mentions: ['John Doe', 'Jane Smith', 'Bob Johnson', 'Alice Williams'],
+            tags: ['javascript', 'webdev', 'coding', 'tutorial']
+        };
+
+        // State
+        let autocompleteState = {
+            active: false,
+            type: null,
+            query: '',
+            range: null,
+            selectedIndex: 0,
+            matches: []
+        };
+
+        // Elements
+        const editor = document.getElementById('editor');
+        const dropdown = document.getElementById('dropdown');
+
+        // Initialize
+        renderEntityList();
+
+        // Add placeholder behavior
+        editor.addEventListener('focus', updatePlaceholder);
+        editor.addEventListener('blur', updatePlaceholder);
+        editor.addEventListener('input', updatePlaceholder);
+
+        function updatePlaceholder() {
+            // Placeholder is handled by CSS pseudo-element
+        }
+
+        // Format text
+        function formatText(command) {
+            document.execCommand(command, false, null);
+            updateToolbarState();
+        }
+
+        function indent() {
+            document.execCommand('indent', false, null);
+        }
+
+        function outdent() {
+            document.execCommand('outdent', false, null);
+        }
+
+        function updateToolbarState() {
+            const commands = ['bold', 'italic', 'underline'];
+            commands.forEach(cmd => {
+                const btn = document.getElementById(cmd + 'Btn');
+                if (btn) {
+                    if (document.queryCommandState(cmd)) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                }
+            });
+        }
+
+        // Keyboard shortcuts
+        editor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'b') {
+                    e.preventDefault();
+                    formatText('bold');
+                } else if (e.key === 'i') {
+                    e.preventDefault();
+                    formatText('italic');
+                } else if (e.key === 'u') {
+                    e.preventDefault();
+                    formatText('underline');
+                }
+            }
+
+            if (!autocompleteState.active) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                autocompleteState.selectedIndex =
+                    (autocompleteState.selectedIndex + 1) % autocompleteState.matches.length;
+                updateDropdownSelection();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                autocompleteState.selectedIndex =
+                    (autocompleteState.selectedIndex - 1 + autocompleteState.matches.length) %
+                    autocompleteState.matches.length;
+                updateDropdownSelection();
+            } else if (e.key === 'Enter' && autocompleteState.matches.length > 0) {
+                e.preventDefault();
+                const selected = autocompleteState.matches[autocompleteState.selectedIndex];
+                insertCompletion(selected);
+            } else if (e.key === 'Escape') {
+                hideDropdown();
+            }
+        });
+
+        editor.addEventListener('mouseup', updateToolbarState);
+        editor.addEventListener('keyup', updateToolbarState);
+
+        // Autocomplete input handler
+        editor.addEventListener('input', handleInput);
+
+        function handleInput(e) {
+            const selection = window.getSelection();
+            if (!selection.rangeCount) return;
+
+            const range = selection.getRangeAt(0);
+            const textNode = range.startContainer;
+
+            if (textNode.nodeType !== Node.TEXT_NODE) {
+                hideDropdown();
+                return;
+            }
+
+            const text = textNode.textContent;
+            const offset = range.startOffset;
+
+            // Find trigger character
+            let triggerPos = -1;
+            let triggerChar = null;
+
+            for (let i = offset - 1; i >= 0; i--) {
+                const char = text[i];
+                if (char === '@' || char === '#') {
+                    if (i === 0 || /\s/.test(text[i - 1])) {
+                        triggerPos = i;
+                        triggerChar = char;
+                        break;
+                    }
+                }
+                if (/\s/.test(char)) break;
+            }
+
+            if (triggerPos !== -1 && triggerChar) {
+                const query = text.substring(triggerPos + 1, offset);
+
+                // For tags, don't allow spaces
+                if (triggerChar === '#' && query.includes(' ')) {
+                    hideDropdown();
+                    return;
+                }
+
+                const type = triggerChar === '@' ? 'mention' : 'tag';
+                const matches = searchEntities(query, type);
+
+                autocompleteState = {
+                    active: true,
+                    type,
+                    query,
+                    range: {
+                        node: textNode,
+                        start: triggerPos,
+                        end: offset
+                    },
+                    selectedIndex: 0,
+                    matches
+                };
+
+                showDropdown(matches, type);
+            } else {
+                hideDropdown();
+            }
+        }
+
+        function searchEntities(query, type) {
+            const entityList = type === 'mention' ? entities.mentions : entities.tags;
+            const filtered = entityList.filter(e =>
+                e.toLowerCase().includes(query.toLowerCase())
+            );
+
+            const exactMatch = entityList.some(e => e.toLowerCase() === query.toLowerCase());
+            if (query.trim() && !exactMatch) {
+                filtered.push({ type: 'create', value: query });
+            }
+
+            return filtered;
+        }
+
+        function showDropdown(matches, type) {
+            if (matches.length === 0) {
+                hideDropdown();
+                return;
+            }
+
+            dropdown.innerHTML = matches.map((match, index) => {
+                const isCreateNew = typeof match === 'object' && match.type === 'create';
+                const displayText = isCreateNew ? `Create "${match.value}"` : match;
+                const className = `autocomplete-item ${index === 0 ? 'selected' : ''} ${isCreateNew ? 'create-new' : ''}`;
+                return `<div class="${className}" data-index="${index}">${displayText}</div>`;
+            }).join('');
+
+            // Position dropdown
+            const coords = getCaretCoordinates();
+            dropdown.style.left = coords.left + 'px';
+            dropdown.style.top = coords.top + 'px';
+            dropdown.classList.add('active');
+
+            // Add click handlers
+            dropdown.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    const index = parseInt(item.dataset.index);
+                    autocompleteState.selectedIndex = index;
+                    insertCompletion(matches[index]);
+                });
+            });
+        }
+
+        function hideDropdown() {
+            dropdown.classList.remove('active');
+            autocompleteState.active = false;
+        }
+
+        function updateDropdownSelection() {
+            dropdown.querySelectorAll('.autocomplete-item').forEach((item, index) => {
+                if (index === autocompleteState.selectedIndex) {
+                    item.classList.add('selected');
+                } else {
+                    item.classList.remove('selected');
+                }
+            });
+        }
+
+        function insertCompletion(match) {
+            const isCreateNew = typeof match === 'object' && match.type === 'create';
+            let completionText = isCreateNew ? match.value : match;
+
+            // Create the entity if it's new
+            if (isCreateNew) {
+                if (autocompleteState.type === 'mention') {
+                    entities.mentions.push(completionText);
+                } else {
+                    entities.tags.push(completionText);
+                }
+                renderEntityList();
+            }
+
+            const { node, start, end } = autocompleteState.range;
+            const text = node.textContent;
+
+            // Create mention/tag span
+            const span = document.createElement('span');
+            span.className = autocompleteState.type === 'mention' ? 'mention' : 'tag';
+            const triggerChar = autocompleteState.type === 'mention' ? '@' : '#';
+            span.textContent = triggerChar + completionText;
+            span.contentEditable = 'false';
+
+            // Split the text node
+            const beforeText = text.substring(0, start);
+            const afterText = text.substring(end);
+
+            const beforeNode = document.createTextNode(beforeText);
+            const afterNode = document.createTextNode(' ' + afterText);
+
+            const parent = node.parentNode;
+            parent.insertBefore(beforeNode, node);
+            parent.insertBefore(span, node);
+            parent.insertBefore(afterNode, node);
+            parent.removeChild(node);
+
+            // Set cursor after the inserted element
+            const range = document.createRange();
+            const selection = window.getSelection();
+            range.setStart(afterNode, 1);
+            range.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            hideDropdown();
+            editor.focus();
+        }
+
+        function getCaretCoordinates() {
+            const selection = window.getSelection();
+            if (!selection.rangeCount) return { left: 0, top: 0 };
+
+            const range = selection.getRangeAt(0);
+            const rect = range.getBoundingClientRect();
+            const editorRect = editor.getBoundingClientRect();
+
+            return {
+                left: rect.left,
+                top: rect.bottom + 5
+            };
+        }
+
+        function renderEntityList() {
+            const listHtml = `
+                <div class="entity-group">
+                    <h3>@ Mentions (${entities.mentions.length})</h3>
+                    ${entities.mentions.map((mention, index) => `
+                        <div class="entity-item">
+                            <span class="mention">@${mention}</span>
+                            <button onclick="removeEntity('mention', ${index})">×</button>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="entity-group">
+                    <h3># Tags (${entities.tags.length})</h3>
+                    ${entities.tags.map((tag, index) => `
+                        <div class="entity-item">
+                            <span class="tag">#${tag}</span>
+                            <button onclick="removeEntity('tag', ${index})">×</button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            document.getElementById('entityList').innerHTML = listHtml;
+        }
+
+        function removeEntity(type, index) {
+            if (type === 'mention') {
+                entities.mentions.splice(index, 1);
+            } else {
+                entities.tags.splice(index, 1);
+            }
+            renderEntityList();
+        }
+
+        function addEntity() {
+            const type = document.getElementById('entityType').value;
+            const name = document.getElementById('entityName').value.trim();
+
+            if (!name) {
+                alert('Please enter a name');
+                return;
+            }
+
+            if (type === 'mention') {
+                if (!entities.mentions.includes(name)) {
+                    entities.mentions.push(name);
+                }
+            } else {
+                const tagName = name.replace(/\s+/g, '');
+                if (tagName && !entities.tags.includes(tagName)) {
+                    entities.tags.push(tagName);
+                }
+            }
+
+            document.getElementById('entityName').value = '';
+            renderEntityList();
+        }
+
+        document.getElementById('entityName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addEntity();
+            }
+        });
+
+        // Initialize with a paragraph
+        if (editor.innerHTML.trim() === '') {
+            editor.innerHTML = '<p><br></p>';
+        }
+    </script>
+</body>
+</html>

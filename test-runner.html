@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor Test Runner</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .test-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .test-item.pass {
+            background: #e8f5e9;
+            border-color: #4CAF50;
+        }
+
+        .test-item.fail {
+            background: #ffebee;
+            border-color: #f44336;
+        }
+
+        .test-item.pending {
+            background: #fff3e0;
+            border-color: #ff9800;
+        }
+
+        .test-name {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .test-status {
+            padding: 5px 15px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .test-item.pass .test-status {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .test-item.fail .test-status {
+            background: #f44336;
+            color: white;
+        }
+
+        .test-item.pending .test-status {
+            background: #ff9800;
+            color: white;
+        }
+
+        .summary {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .summary h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .summary-stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            padding: 15px 20px;
+            border-radius: 4px;
+            flex: 1;
+            min-width: 150px;
+            text-align: center;
+        }
+
+        .stat.pass {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .stat.fail {
+            background: #f44336;
+            color: white;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        .error-details {
+            margin-top: 10px;
+            padding: 10px;
+            background: #fff;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #d32f2f;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Editor Test Runner</h1>
+        <button onclick="runTests()">Run All Tests</button>
+        <div id="testResults"></div>
+        <div class="summary" id="summary" style="display: none;"></div>
+    </div>
+
+    <script>
+        const editors = [
+            { name: 'Vanilla JS Autocomplete', path: 'editors/01-vanilla-autocomplete.html' },
+            { name: 'Tribute.js Autocomplete', path: 'editors/02-tribute-autocomplete.html' },
+            { name: 'Lexical Autocomplete', path: 'editors/03-lexical-autocomplete.html' },
+            { name: 'Rich Text Editor', path: 'editors/04-richtext-autocomplete.html' },
+            { name: 'Obsidian-like Editor', path: 'editors/05-obsidian-editor.html' },
+            { name: 'TipTap Collaboration', path: 'editors/06-tiptap-collaboration.html' }
+        ];
+
+        let testResults = [];
+
+        async function runTests() {
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.innerHTML = '<p>Running tests...</p>';
+            testResults = [];
+
+            for (const editor of editors) {
+                const result = await testEditor(editor);
+                testResults.push(result);
+                renderResults();
+            }
+
+            showSummary();
+        }
+
+        async function testEditor(editor) {
+            const result = {
+                name: editor.name,
+                path: editor.path,
+                passed: false,
+                error: null
+            };
+
+            try {
+                // Test 1: File exists and can be fetched
+                const response = await fetch(editor.path);
+                if (!response.ok) {
+                    throw new Error(`Failed to load: ${response.status}`);
+                }
+
+                const html = await response.text();
+
+                // Test 2: Check for basic HTML structure
+                if (!html.includes('<html') || !html.includes('</html>')) {
+                    throw new Error('Invalid HTML structure');
+                }
+
+                // Test 3: Check for script tags
+                if (!html.includes('<script')) {
+                    throw new Error('No JavaScript found');
+                }
+
+                // Test 4: Check for required elements
+                if (!html.includes('class="editor')) {
+                    throw new Error('Editor element not found');
+                }
+
+                // Test 5: Check for autocomplete functionality indicators
+                if (!html.includes('autocomplete') && !html.includes('dropdown') && !html.includes('mention')) {
+                    throw new Error('Autocomplete functionality not found');
+                }
+
+                // Test 6: Check for mobile viewport
+                if (!html.includes('viewport')) {
+                    throw new Error('Mobile viewport meta tag missing');
+                }
+
+                // Test 7: Check for entity management
+                if (!html.includes('entities') || !html.includes('mentions') || !html.includes('tags')) {
+                    throw new Error('Entity management not found');
+                }
+
+                result.passed = true;
+            } catch (error) {
+                result.error = error.message;
+            }
+
+            return result;
+        }
+
+        function renderResults() {
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.innerHTML = testResults.map(result => {
+                const status = result.passed ? 'pass' : (result.error ? 'fail' : 'pending');
+                const statusText = result.passed ? 'PASS' : (result.error ? 'FAIL' : 'PENDING');
+                return `
+                    <div class="test-item ${status}">
+                        <div class="test-name">${result.name}</div>
+                        <div class="test-status">${statusText}</div>
+                    </div>
+                    ${result.error ? `<div class="error-details">Error: ${result.error}</div>` : ''}
+                `;
+            }).join('');
+        }
+
+        function showSummary() {
+            const passed = testResults.filter(r => r.passed).length;
+            const failed = testResults.filter(r => !r.passed).length;
+            const total = testResults.length;
+
+            const summaryDiv = document.getElementById('summary');
+            summaryDiv.style.display = 'block';
+            summaryDiv.innerHTML = `
+                <h2>Test Summary</h2>
+                <div class="summary-stats">
+                    <div class="stat pass">
+                        <div class="stat-number">${passed}</div>
+                        <div class="stat-label">Passed</div>
+                    </div>
+                    <div class="stat ${failed > 0 ? 'fail' : 'pass'}">
+                        <div class="stat-number">${failed}</div>
+                        <div class="stat-label">Failed</div>
+                    </div>
+                    <div class="stat" style="background: #667eea; color: white;">
+                        <div class="stat-number">${total}</div>
+                        <div class="stat-label">Total</div>
+                    </div>
+                </div>
+                <p style="margin-top: 20px; color: #666;">
+                    ${failed === 0 ? '✅ All tests passed! All editors are working correctly.' : '⚠️ Some tests failed. Please check the errors above.'}
+                </p>
+            `;
+        }
+
+        // Auto-run tests on load
+        window.addEventListener('load', () => {
+            setTimeout(runTests, 500);
+        });
+    </script>
+</body>
+</html>

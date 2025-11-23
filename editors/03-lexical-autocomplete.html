@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lexical Autocomplete Editor</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .editor-section {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .sidebar {
+            flex: 0 0 300px;
+            min-width: 250px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #555;
+        }
+
+        .editor-wrapper {
+            position: relative;
+        }
+
+        .editor-container {
+            width: 100%;
+            min-height: 200px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            transition: border-color 0.2s;
+        }
+
+        .editor-container:focus-within {
+            border-color: #9C27B0;
+        }
+
+        .editor {
+            padding: 12px;
+            font-size: 16px;
+            line-height: 1.5;
+            min-height: 200px;
+            outline: none;
+        }
+
+        .editor p {
+            margin: 0;
+            padding: 0;
+        }
+
+        .mention-node {
+            background: #e1bee7;
+            color: #6a1b9a;
+            padding: 2px 4px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .tag-node {
+            background: #ffecb3;
+            color: #f57f17;
+            padding: 2px 4px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .typeahead-popover {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            position: fixed;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            min-width: 200px;
+        }
+
+        .typeahead-popover ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .typeahead-popover li {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .typeahead-popover li:last-child {
+            border-bottom: none;
+        }
+
+        .typeahead-popover li:hover,
+        .typeahead-popover li.selected {
+            background: #f0f0f0;
+        }
+
+        .typeahead-popover li.create-new {
+            color: #9C27B0;
+            font-weight: 500;
+        }
+
+        .mention {
+            background: #e1bee7;
+            color: #6a1b9a;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .tag {
+            background: #ffecb3;
+            color: #f57f17;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .entity-list {
+            margin-bottom: 20px;
+        }
+
+        .entity-group {
+            margin-bottom: 15px;
+        }
+
+        .entity-group h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .entity-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            margin-bottom: 4px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .entity-item span {
+            font-size: 14px;
+        }
+
+        .entity-item button {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .entity-item button:hover {
+            background: #d32f2f;
+        }
+
+        .add-entity-form {
+            margin-top: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #9C27B0;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #7B1FA2;
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f3e5f5;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                flex: 1;
+                order: -1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="editor-section">
+            <h1>Lexical Autocomplete Editor</h1>
+            <div class="editor-wrapper">
+                <div class="editor-container">
+                    <div class="editor" id="editor"></div>
+                </div>
+            </div>
+            <div class="info">
+                <strong>How to use:</strong><br>
+                • Type <strong>@</strong> to mention someone (multi-word supported)<br>
+                • Type <strong>#</strong> for tags (single word)<br>
+                • Use arrow keys to navigate, Enter to select<br>
+                • Powered by Meta's Lexical framework
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h2>Entities</h2>
+            <div class="entity-list" id="entityList"></div>
+
+            <div class="add-entity-form">
+                <h2>Add New Entity</h2>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select id="entityType">
+                        <option value="mention">@ Mention</option>
+                        <option value="tag"># Tag</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="entityName" placeholder="Enter name...">
+                </div>
+                <button class="btn" onclick="addEntity()">Add Entity</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            createEditor,
+            $getRoot,
+            $getSelection,
+            $createParagraphNode,
+            $createTextNode,
+            TextNode,
+            DecoratorNode,
+            COMMAND_PRIORITY_LOW,
+            KEY_ARROW_DOWN_COMMAND,
+            KEY_ARROW_UP_COMMAND,
+            KEY_ENTER_COMMAND,
+            KEY_ESCAPE_COMMAND,
+        } from 'https://esm.sh/lexical@0.12.2';
+
+        import { registerPlainText } from 'https://esm.sh/@lexical/plain-text@0.12.2';
+
+        // Custom Mention Node
+        class MentionNode extends TextNode {
+            __mention;
+
+            static getType() {
+                return 'mention';
+            }
+
+            static clone(node) {
+                return new MentionNode(node.__mention, node.__text, node.__key);
+            }
+
+            constructor(mention, text, key) {
+                super(text ?? mention, key);
+                this.__mention = mention;
+            }
+
+            createDOM(config) {
+                const dom = super.createDOM(config);
+                dom.className = 'mention-node';
+                return dom;
+            }
+
+            static importJSON(serializedNode) {
+                const node = $createMentionNode(serializedNode.mention);
+                return node;
+            }
+
+            exportJSON() {
+                return {
+                    ...super.exportJSON(),
+                    mention: this.__mention,
+                    type: 'mention',
+                    version: 1,
+                };
+            }
+        }
+
+        function $createMentionNode(mention) {
+            return new MentionNode(mention, '@' + mention);
+        }
+
+        // Custom Tag Node
+        class TagNode extends TextNode {
+            __tag;
+
+            static getType() {
+                return 'tag';
+            }
+
+            static clone(node) {
+                return new TagNode(node.__tag, node.__text, node.__key);
+            }
+
+            constructor(tag, text, key) {
+                super(text ?? tag, key);
+                this.__tag = tag;
+            }
+
+            createDOM(config) {
+                const dom = super.createDOM(config);
+                dom.className = 'tag-node';
+                return dom;
+            }
+
+            static importJSON(serializedNode) {
+                const node = $createTagNode(serializedNode.tag);
+                return node;
+            }
+
+            exportJSON() {
+                return {
+                    ...super.exportJSON(),
+                    tag: this.__tag,
+                    type: 'tag',
+                    version: 1,
+                };
+            }
+        }
+
+        function $createTagNode(tag) {
+            return new TagNode(tag, '#' + tag);
+        }
+
+        // Data storage
+        window.entities = {
+            mentions: ['John Doe', 'Jane Smith', 'Bob Johnson', 'Alice Williams'],
+            tags: ['javascript', 'webdev', 'coding', 'tutorial']
+        };
+
+        // Initialize editor
+        const editorElement = document.getElementById('editor');
+        const editor = createEditor({
+            namespace: 'LexicalEditor',
+            nodes: [MentionNode, TagNode],
+            onError: (error) => console.error(error),
+        });
+
+        editor.setRootElement(editorElement);
+        registerPlainText(editor);
+
+        // Typeahead state
+        let typeaheadState = {
+            active: false,
+            type: null,
+            query: '',
+            selectedIndex: 0,
+            matches: [],
+            popover: null
+        };
+
+        // Create typeahead popover
+        function createTypeaheadPopover() {
+            const popover = document.createElement('div');
+            popover.className = 'typeahead-popover';
+            popover.style.display = 'none';
+            document.body.appendChild(popover);
+            return popover;
+        }
+
+        typeaheadState.popover = createTypeaheadPopover();
+
+        // Show typeahead
+        function showTypeahead(matches, type, anchorElement) {
+            if (!matches.length) {
+                hideTypeahead();
+                return;
+            }
+
+            typeaheadState.active = true;
+            typeaheadState.type = type;
+            typeaheadState.matches = matches;
+            typeaheadState.selectedIndex = 0;
+
+            const ul = document.createElement('ul');
+            matches.forEach((match, index) => {
+                const li = document.createElement('li');
+                const isCreateNew = typeof match === 'object' && match.type === 'create';
+                li.textContent = isCreateNew ? `Create "${match.value}"` : match;
+                if (isCreateNew) li.classList.add('create-new');
+                if (index === 0) li.classList.add('selected');
+                li.dataset.index = index;
+                li.addEventListener('click', () => selectTypeahead(index));
+                ul.appendChild(li);
+            });
+
+            typeaheadState.popover.innerHTML = '';
+            typeaheadState.popover.appendChild(ul);
+
+            // Position popover
+            const rect = anchorElement.getBoundingClientRect();
+            typeaheadState.popover.style.left = rect.left + 'px';
+            typeaheadState.popover.style.top = (rect.bottom + 5) + 'px';
+            typeaheadState.popover.style.display = 'block';
+        }
+
+        function hideTypeahead() {
+            typeaheadState.active = false;
+            typeaheadState.popover.style.display = 'none';
+        }
+
+        function updateTypeaheadSelection() {
+            const items = typeaheadState.popover.querySelectorAll('li');
+            items.forEach((item, index) => {
+                if (index === typeaheadState.selectedIndex) {
+                    item.classList.add('selected');
+                } else {
+                    item.classList.remove('selected');
+                }
+            });
+        }
+
+        function selectTypeahead(index) {
+            const match = typeaheadState.matches[index];
+            const isCreateNew = typeof match === 'object' && match.type === 'create';
+            const value = isCreateNew ? match.value : match;
+
+            // Create entity if new
+            if (isCreateNew) {
+                if (typeaheadState.type === 'mention') {
+                    window.entities.mentions.push(value);
+                } else {
+                    window.entities.tags.push(value);
+                }
+                renderEntityList();
+            }
+
+            // Insert into editor
+            editor.update(() => {
+                const selection = $getSelection();
+                if (selection) {
+                    const node = typeaheadState.type === 'mention'
+                        ? $createMentionNode(value)
+                        : $createTagNode(value);
+
+                    selection.insertNodes([node, $createTextNode(' ')]);
+                }
+            });
+
+            hideTypeahead();
+        }
+
+        // Handle text updates
+        editor.registerUpdateListener(({ editorState }) => {
+            editorState.read(() => {
+                const selection = $getSelection();
+                if (!selection) return;
+
+                const anchorNode = selection.anchor.getNode();
+                const text = anchorNode.getTextContent();
+                const offset = selection.anchor.offset;
+
+                // Find trigger
+                let triggerPos = -1;
+                let triggerChar = null;
+
+                for (let i = offset - 1; i >= 0; i--) {
+                    const char = text[i];
+                    if (char === '@' || char === '#') {
+                        if (i === 0 || /\s/.test(text[i - 1])) {
+                            triggerPos = i;
+                            triggerChar = char;
+                            break;
+                        }
+                    }
+                    if (/\s/.test(char)) break;
+                }
+
+                if (triggerPos !== -1 && triggerChar) {
+                    const query = text.substring(triggerPos + 1, offset);
+
+                    // For tags, don't allow spaces
+                    if (triggerChar === '#' && query.includes(' ')) {
+                        hideTypeahead();
+                        return;
+                    }
+
+                    const type = triggerChar === '@' ? 'mention' : 'tag';
+                    const entityList = type === 'mention' ? window.entities.mentions : window.entities.tags;
+
+                    const filtered = entityList.filter(e =>
+                        e.toLowerCase().includes(query.toLowerCase())
+                    );
+
+                    const exactMatch = entityList.some(e => e.toLowerCase() === query.toLowerCase());
+                    if (query.trim() && !exactMatch) {
+                        filtered.push({ type: 'create', value: query });
+                    }
+
+                    if (filtered.length > 0) {
+                        showTypeahead(filtered, type, editorElement);
+                    } else {
+                        hideTypeahead();
+                    }
+                } else {
+                    hideTypeahead();
+                }
+            });
+        });
+
+        // Register keyboard commands
+        editor.registerCommand(
+            KEY_ARROW_DOWN_COMMAND,
+            () => {
+                if (typeaheadState.active) {
+                    typeaheadState.selectedIndex =
+                        (typeaheadState.selectedIndex + 1) % typeaheadState.matches.length;
+                    updateTypeaheadSelection();
+                    return true;
+                }
+                return false;
+            },
+            COMMAND_PRIORITY_LOW
+        );
+
+        editor.registerCommand(
+            KEY_ARROW_UP_COMMAND,
+            () => {
+                if (typeaheadState.active) {
+                    typeaheadState.selectedIndex =
+                        (typeaheadState.selectedIndex - 1 + typeaheadState.matches.length) %
+                        typeaheadState.matches.length;
+                    updateTypeaheadSelection();
+                    return true;
+                }
+                return false;
+            },
+            COMMAND_PRIORITY_LOW
+        );
+
+        editor.registerCommand(
+            KEY_ENTER_COMMAND,
+            () => {
+                if (typeaheadState.active) {
+                    selectTypeahead(typeaheadState.selectedIndex);
+                    return true;
+                }
+                return false;
+            },
+            COMMAND_PRIORITY_LOW
+        );
+
+        editor.registerCommand(
+            KEY_ESCAPE_COMMAND,
+            () => {
+                if (typeaheadState.active) {
+                    hideTypeahead();
+                    return true;
+                }
+                return false;
+            },
+            COMMAND_PRIORITY_LOW
+        );
+
+        // Render entity list
+        window.renderEntityList = function() {
+            const listHtml = `
+                <div class="entity-group">
+                    <h3>@ Mentions (${window.entities.mentions.length})</h3>
+                    ${window.entities.mentions.map((mention, index) => `
+                        <div class="entity-item">
+                            <span class="mention">@${mention}</span>
+                            <button onclick="removeEntity('mention', ${index})">×</button>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="entity-group">
+                    <h3># Tags (${window.entities.tags.length})</h3>
+                    ${window.entities.tags.map((tag, index) => `
+                        <div class="entity-item">
+                            <span class="tag">#${tag}</span>
+                            <button onclick="removeEntity('tag', ${index})">×</button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            document.getElementById('entityList').innerHTML = listHtml;
+        };
+
+        window.removeEntity = function(type, index) {
+            if (type === 'mention') {
+                window.entities.mentions.splice(index, 1);
+            } else {
+                window.entities.tags.splice(index, 1);
+            }
+            renderEntityList();
+        };
+
+        window.addEntity = function() {
+            const type = document.getElementById('entityType').value;
+            const name = document.getElementById('entityName').value.trim();
+
+            if (!name) {
+                alert('Please enter a name');
+                return;
+            }
+
+            if (type === 'mention') {
+                if (!window.entities.mentions.includes(name)) {
+                    window.entities.mentions.push(name);
+                }
+            } else {
+                const tagName = name.replace(/\s+/g, '');
+                if (tagName && !window.entities.tags.includes(tagName)) {
+                    window.entities.tags.push(tagName);
+                }
+            }
+
+            document.getElementById('entityName').value = '';
+            renderEntityList();
+        };
+
+        document.getElementById('entityName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addEntity();
+            }
+        });
+
+        renderEntityList();
+    </script>
+</body>
+</html>

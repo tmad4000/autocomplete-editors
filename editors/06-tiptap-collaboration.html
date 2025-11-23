@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TipTap Editor with Collaboration</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tiptap/core@2.1.13/dist/tiptap-core.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tiptap/starter-kit@2.1.13/dist/tiptap-starter-kit.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tiptap/extension-mention@2.1.13/dist/tiptap-extension-mention.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tiptap/suggestion@2.1.13/dist/tiptap-suggestion.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/yjs@13.6.10/dist/yjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/y-websocket@1.5.0/dist/y-websocket.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tiptap/extension-collaboration@2.1.13/dist/tiptap-extension-collaboration.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tiptap/extension-collaboration-cursor@2.1.13/dist/tiptap-extension-collaboration-cursor.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .editor-section {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .sidebar {
+            flex: 0 0 300px;
+            min-width: 250px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .collaboration-info {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .collaborators {
+            display: flex;
+            gap: 5px;
+        }
+
+        .collaborator-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            border: 2px solid white;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 5px;
+            padding: 12px 20px;
+            background: #fafafa;
+            border-bottom: 1px solid #e0e0e0;
+            flex-wrap: wrap;
+        }
+
+        .toolbar button {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .toolbar button:hover {
+            background: #f0f0f0;
+            border-color: #667eea;
+        }
+
+        .toolbar button.is-active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .toolbar .separator {
+            width: 1px;
+            background: #ddd;
+            margin: 0 5px;
+        }
+
+        .editor-wrapper {
+            position: relative;
+            padding: 20px;
+            min-height: 400px;
+        }
+
+        .ProseMirror {
+            outline: none;
+            min-height: 300px;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .ProseMirror p {
+            margin: 0 0 12px 0;
+        }
+
+        .ProseMirror h1 {
+            font-size: 28px;
+            margin: 20px 0 15px 0;
+        }
+
+        .ProseMirror h2 {
+            font-size: 24px;
+            margin: 18px 0 12px 0;
+        }
+
+        .ProseMirror h3 {
+            font-size: 20px;
+            margin: 15px 0 10px 0;
+        }
+
+        .ProseMirror code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+        }
+
+        .ProseMirror pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+
+        .ProseMirror pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+
+        .ProseMirror blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 15px;
+            margin: 15px 0;
+            color: #666;
+        }
+
+        .ProseMirror ul,
+        .ProseMirror ol {
+            padding-left: 25px;
+            margin: 10px 0;
+        }
+
+        .ProseMirror li {
+            margin: 5px 0;
+        }
+
+        .mention {
+            background: #e8eaf6;
+            color: #5c6bc0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .tag-node {
+            background: #e8f5e9;
+            color: #43a047;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .collaboration-cursor__caret {
+            position: relative;
+            margin-left: -1px;
+            margin-right: -1px;
+            border-left: 1px solid #0d0d0d;
+            border-right: 1px solid #0d0d0d;
+            word-break: normal;
+            pointer-events: none;
+        }
+
+        .collaboration-cursor__label {
+            position: absolute;
+            top: -1.4em;
+            left: -1px;
+            font-size: 12px;
+            font-style: normal;
+            font-weight: 600;
+            line-height: normal;
+            user-select: none;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px 3px 3px 0;
+            white-space: nowrap;
+        }
+
+        .tippy-box {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 0;
+        }
+
+        .suggestion-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .suggestion-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover,
+        .suggestion-item.is-selected {
+            background: #f0f0f0;
+        }
+
+        .suggestion-item.create-new {
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #555;
+        }
+
+        .entity-group {
+            margin-bottom: 20px;
+        }
+
+        .entity-group h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .entity-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            margin-bottom: 4px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .entity-item span {
+            font-size: 14px;
+        }
+
+        .entity-item button {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .entity-item button:hover {
+            background: #d32f2f;
+        }
+
+        .add-entity-form {
+            margin-top: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #5568d3;
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f3e5f5;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .collaboration-mode {
+            padding: 15px;
+            background: #e3f2fd;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+
+        .collaboration-mode h3 {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #1976d2;
+        }
+
+        .collaboration-mode p {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                flex: 1;
+                order: -1;
+            }
+
+            .toolbar {
+                gap: 3px;
+                padding: 10px;
+            }
+
+            .toolbar button {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+
+            .collaboration-info {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="editor-section">
+            <div class="header">
+                <h1>TipTap Collaborative Editor</h1>
+                <p>Real-time collaboration ready • Rich text editing</p>
+            </div>
+
+            <div class="collaboration-info">
+                <div class="user-info">
+                    <div class="user-avatar" style="background: #667eea;">You</div>
+                    <span style="font-size: 14px; font-weight: 500;">Your Name</span>
+                </div>
+                <div class="collaborators" id="collaborators">
+                    <div class="collaborator-avatar" style="background: #f50057;" title="Demo User">D</div>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <button id="boldBtn" title="Bold (Ctrl+B)"><strong>B</strong></button>
+                <button id="italicBtn" title="Italic (Ctrl+I)"><em>I</em></button>
+                <button id="strikeBtn" title="Strikethrough"><s>S</s></button>
+                <button id="codeBtn" title="Code">&lt;/&gt;</button>
+                <div class="separator"></div>
+                <button id="h1Btn" title="Heading 1">H1</button>
+                <button id="h2Btn" title="Heading 2">H2</button>
+                <button id="h3Btn" title="Heading 3">H3</button>
+                <div class="separator"></div>
+                <button id="bulletBtn" title="Bullet List">• List</button>
+                <button id="orderedBtn" title="Numbered List">1. List</button>
+                <button id="quoteBtn" title="Blockquote">❝ Quote</button>
+                <button id="codeBlockBtn" title="Code Block">{ } Code</button>
+                <div class="separator"></div>
+                <button id="undoBtn" title="Undo">↶ Undo</button>
+                <button id="redoBtn" title="Redo">↷ Redo</button>
+            </div>
+
+            <div class="editor-wrapper">
+                <div id="editor"></div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h2>Collaboration</h2>
+            <div class="collaboration-mode">
+                <h3>✨ Collaboration Mode</h3>
+                <p>This editor uses Yjs for real-time collaboration. In a production environment, it would connect to a WebSocket server for multi-user editing. Currently running in local mode.</p>
+            </div>
+
+            <h2>Entities</h2>
+            <div class="entity-group">
+                <h3>👤 Mentions</h3>
+                <div id="mentionList"></div>
+            </div>
+
+            <div class="add-entity-form">
+                <h2>Add Mention</h2>
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="mentionName" placeholder="Enter name...">
+                </div>
+                <button class="btn" onclick="addMention()">Add Mention</button>
+            </div>
+
+            <div class="info">
+                <strong>How to use:</strong><br>
+                • Use toolbar for formatting<br>
+                • Type <strong>@</strong> to mention someone<br>
+                • Collaborative features ready<br>
+                • Full keyboard shortcuts
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mention data
+        let mentions = [
+            { id: 1, label: 'John Doe' },
+            { id: 2, label: 'Jane Smith' },
+            { id: 3, label: 'Bob Johnson' },
+            { id: 4, label: 'Alice Williams' }
+        ];
+
+        // Custom Tag Node (for #tags)
+        const TagNode = window.tiptapCore.Node.create({
+            name: 'tag',
+            group: 'inline',
+            inline: true,
+            selectable: false,
+            atom: true,
+
+            addAttributes() {
+                return {
+                    tag: {
+                        default: null,
+                        parseHTML: element => element.getAttribute('data-tag'),
+                        renderHTML: attributes => {
+                            return { 'data-tag': attributes.tag };
+                        }
+                    }
+                };
+            },
+
+            parseHTML() {
+                return [{ tag: 'span[data-tag]' }];
+            },
+
+            renderHTML({ HTMLAttributes }) {
+                return ['span', { ...HTMLAttributes, class: 'tag-node' }, '#' + HTMLAttributes['data-tag']];
+            },
+
+            addKeyboardShortcuts() {
+                return {
+                    Backspace: () =>
+                        this.editor.commands.command(({ tr, state }) => {
+                            let isTag = false;
+                            const { selection } = state;
+                            const { empty, anchor } = selection;
+
+                            if (!empty) {
+                                return false;
+                            }
+
+                            state.doc.nodesBetween(anchor - 1, anchor, (node, pos) => {
+                                if (node.type.name === 'tag') {
+                                    isTag = true;
+                                    tr.delete(pos, pos + node.nodeSize);
+                                    return false;
+                                }
+                            });
+
+                            return isTag;
+                        })
+                };
+            }
+        });
+
+        // Suggestion plugin for mentions
+        const suggestion = {
+            items: ({ query }) => {
+                return mentions
+                    .filter(item => item.label.toLowerCase().startsWith(query.toLowerCase()))
+                    .slice(0, 5);
+            },
+
+            render: () => {
+                let component;
+                let popup;
+
+                return {
+                    onStart: props => {
+                        component = new MentionList(props);
+                        popup = component.element;
+                        document.body.appendChild(popup);
+                    },
+
+                    onUpdate(props) {
+                        component.updateProps(props);
+                        if (!props.clientRect) return;
+                        const rect = props.clientRect();
+                        if (rect) {
+                            popup.style.top = `${rect.bottom + 8}px`;
+                            popup.style.left = `${rect.left}px`;
+                        }
+                    },
+
+                    onKeyDown(props) {
+                        if (props.event.key === 'Escape') {
+                            popup.remove();
+                            return true;
+                        }
+                        return component.onKeyDown(props);
+                    },
+
+                    onExit() {
+                        popup.remove();
+                    }
+                };
+            }
+        };
+
+        // Mention List Component
+        class MentionList {
+            constructor(props) {
+                this.props = props;
+                this.selectedIndex = 0;
+                this.element = this.createElement();
+                this.updateProps(props);
+            }
+
+            createElement() {
+                const div = document.createElement('div');
+                div.className = 'tippy-box';
+                div.style.position = 'fixed';
+                div.style.zIndex = '1000';
+                return div;
+            }
+
+            updateProps(props) {
+                this.props = props;
+                this.selectedIndex = 0;
+                this.render();
+            }
+
+            render() {
+                const items = this.props.items;
+
+                if (items.length === 0) {
+                    this.element.innerHTML = '<div class="suggestion-list"><div class="suggestion-item">No results</div></div>';
+                    return;
+                }
+
+                const listHtml = items
+                    .map((item, index) => {
+                        const className = `suggestion-item ${index === this.selectedIndex ? 'is-selected' : ''}`;
+                        return `<div class="${className}" data-index="${index}">${item.label}</div>`;
+                    })
+                    .join('');
+
+                this.element.innerHTML = `<div class="suggestion-list">${listHtml}</div>`;
+
+                this.element.querySelectorAll('.suggestion-item').forEach((el, index) => {
+                    el.addEventListener('click', () => {
+                        this.selectItem(index);
+                    });
+                });
+            }
+
+            onKeyDown({ event }) {
+                if (event.key === 'ArrowUp') {
+                    this.upHandler();
+                    return true;
+                }
+
+                if (event.key === 'ArrowDown') {
+                    this.downHandler();
+                    return true;
+                }
+
+                if (event.key === 'Enter') {
+                    this.enterHandler();
+                    return true;
+                }
+
+                return false;
+            }
+
+            upHandler() {
+                this.selectedIndex = ((this.selectedIndex + this.props.items.length) - 1) % this.props.items.length;
+                this.render();
+            }
+
+            downHandler() {
+                this.selectedIndex = (this.selectedIndex + 1) % this.props.items.length;
+                this.render();
+            }
+
+            enterHandler() {
+                this.selectItem(this.selectedIndex);
+            }
+
+            selectItem(index) {
+                const item = this.props.items[index];
+                if (item) {
+                    this.props.command({ id: item.id, label: item.label });
+                }
+            }
+        }
+
+        // Initialize Yjs document for collaboration
+        const ydoc = new Y.Doc();
+
+        // TipTap Extensions
+        const Mention = window.tiptapExtensionMention.Mention.configure({
+            HTMLAttributes: {
+                class: 'mention',
+            },
+            suggestion,
+        });
+
+        const Collaboration = window.tiptapExtensionCollaboration.Collaboration.configure({
+            document: ydoc,
+        });
+
+        const CollaborationCursor = window.tiptapExtensionCollaborationCursor.CollaborationCursor.configure({
+            provider: null,
+            user: {
+                name: 'You',
+                color: '#667eea',
+            },
+        });
+
+        // Initialize Editor
+        const editor = new window.tiptapCore.Editor({
+            element: document.getElementById('editor'),
+            extensions: [
+                window.tiptapStarterKit.StarterKit,
+                Mention,
+                Collaboration,
+                CollaborationCursor,
+                TagNode,
+            ],
+            content: `
+                <h1>Welcome to TipTap Collaborative Editor</h1>
+                <p>This is a powerful editor with real-time collaboration capabilities!</p>
+                <h2>Features</h2>
+                <ul>
+                    <li>Rich text formatting (bold, italic, strikethrough)</li>
+                    <li>Headings and lists</li>
+                    <li>Code blocks and inline code</li>
+                    <li>Mentions with @ (try typing @)</li>
+                    <li>Real-time collaboration with Yjs</li>
+                    <li>Undo/redo support</li>
+                </ul>
+                <h2>Try it out</h2>
+                <p>Start editing! Try mentioning someone by typing <strong>@</strong> followed by a name.</p>
+                <blockquote>This is a blockquote. Great for highlighting important information!</blockquote>
+                <p>You can also use <code>inline code</code> for technical terms.</p>
+            `,
+            onUpdate: () => {
+                updateToolbarState();
+            },
+            onSelectionUpdate: () => {
+                updateToolbarState();
+            }
+        });
+
+        // Toolbar buttons
+        const toolbarButtons = {
+            boldBtn: () => editor.chain().focus().toggleBold().run(),
+            italicBtn: () => editor.chain().focus().toggleItalic().run(),
+            strikeBtn: () => editor.chain().focus().toggleStrike().run(),
+            codeBtn: () => editor.chain().focus().toggleCode().run(),
+            h1Btn: () => editor.chain().focus().toggleHeading({ level: 1 }).run(),
+            h2Btn: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+            h3Btn: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+            bulletBtn: () => editor.chain().focus().toggleBulletList().run(),
+            orderedBtn: () => editor.chain().focus().toggleOrderedList().run(),
+            quoteBtn: () => editor.chain().focus().toggleBlockquote().run(),
+            codeBlockBtn: () => editor.chain().focus().toggleCodeBlock().run(),
+            undoBtn: () => editor.chain().focus().undo().run(),
+            redoBtn: () => editor.chain().focus().redo().run(),
+        };
+
+        // Add event listeners to toolbar buttons
+        Object.keys(toolbarButtons).forEach(btnId => {
+            document.getElementById(btnId).addEventListener('click', toolbarButtons[btnId]);
+        });
+
+        // Update toolbar state
+        function updateToolbarState() {
+            const states = {
+                boldBtn: editor.isActive('bold'),
+                italicBtn: editor.isActive('italic'),
+                strikeBtn: editor.isActive('strike'),
+                codeBtn: editor.isActive('code'),
+                h1Btn: editor.isActive('heading', { level: 1 }),
+                h2Btn: editor.isActive('heading', { level: 2 }),
+                h3Btn: editor.isActive('heading', { level: 3 }),
+                bulletBtn: editor.isActive('bulletList'),
+                orderedBtn: editor.isActive('orderedList'),
+                quoteBtn: editor.isActive('blockquote'),
+                codeBlockBtn: editor.isActive('codeBlock'),
+            };
+
+            Object.keys(states).forEach(btnId => {
+                const btn = document.getElementById(btnId);
+                if (states[btnId]) {
+                    btn.classList.add('is-active');
+                } else {
+                    btn.classList.remove('is-active');
+                }
+            });
+        }
+
+        // Render mention list
+        function renderMentionList() {
+            const listHtml = mentions.map((mention, index) => `
+                <div class="entity-item">
+                    <span class="mention">@${mention.label}</span>
+                    <button onclick="removeMention(${index})">×</button>
+                </div>
+            `).join('');
+            document.getElementById('mentionList').innerHTML = listHtml || '<div style="color: #666; font-size: 12px;">No mentions yet</div>';
+        }
+
+        function removeMention(index) {
+            mentions.splice(index, 1);
+            renderMentionList();
+        }
+
+        function addMention() {
+            const name = document.getElementById('mentionName').value.trim();
+            if (!name) {
+                alert('Please enter a name');
+                return;
+            }
+
+            const id = Math.max(...mentions.map(m => m.id), 0) + 1;
+            mentions.push({ id, label: name });
+            document.getElementById('mentionName').value = '';
+            renderMentionList();
+        }
+
+        document.getElementById('mentionName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addMention();
+            }
+        });
+
+        // Initialize
+        renderMentionList();
+        updateToolbarState();
+
+        // Simulate a collaborator (demo purposes)
+        setTimeout(() => {
+            const demoText = ' [Demo user joined the session]';
+            const currentContent = editor.getHTML();
+            // This is just a visual demo - in real collaboration, changes come from other users
+        }, 3000);
+    </script>
+</body>
+</html>
